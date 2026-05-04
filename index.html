@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Progressive Delivery — Architecture Principles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+
+/* ═══ TOKENS ══════════════════════════════════════════════════════════════════
+   https://design.w-b.dev · https://github.com/w3b3/design-system-w-b
+   ══════════════════════════════════════════════════════════════════════════ */
+:root{
+  --bg:#0e0e0e;
+  --bg2:#141414;
+  --fg:#f3f1ec;
+  --dim:rgba(243,241,236,0.35);
+  --dimmer:rgba(243,241,236,0.15);
+  --hair:rgba(243,241,236,0.08);
+  --accent:#d4a853;
+  --accent-dim:rgba(212,168,83,0.3);
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,monospace;
+  --helv:Helvetica,"Helvetica Neue",Arial,sans-serif;
+}
+
+/* ═══ BASE ════════════════════════════════════════════════════════════════ */
+html{scroll-behavior:smooth;background:var(--bg);color:var(--fg);font-family:var(--helv)}
+body{background:var(--bg);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+
+/* ═══ SECTIONS ════════════════════════════════════════════════════════════ */
+.section{
+  min-height:100vh;
+  padding:120px 60px;
+  opacity:0;transform:translateY(30px);
+  transition:opacity 0.7s ease,transform 0.7s ease;
+}
+.section.visible{opacity:1;transform:translateY(0)}
+.section-narrow{max-width:900px;margin:0 auto}
+.section-wide{max-width:1400px;margin:0 auto}
+
+/* ═══ TYPOGRAPHY ══════════════════════════════════════════════════════════ */
+h1{font-weight:700;font-size:clamp(42px,6vw,72px);letter-spacing:-0.04em;line-height:1.0}
+h2{font-weight:700;font-size:clamp(24px,3.5vw,40px);letter-spacing:-0.03em;line-height:1.1;margin-bottom:32px}
+h3{font-weight:700;font-size:clamp(18px,2.5vw,28px);letter-spacing:-0.02em;line-height:1.2;margin-bottom:16px}
+.label{font-family:var(--mono);font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:var(--dim);margin-bottom:12px}
+.body{font-family:var(--helv);font-size:clamp(16px,1.6vw,19px);line-height:1.65;color:var(--dim);max-width:680px}
+.body strong{color:var(--fg);font-weight:600}
+.mono{font-family:var(--mono);font-size:13px;letter-spacing:0.02em;color:var(--dim)}
+.divider{width:40px;height:1px;background:var(--dimmer);margin:0 0 32px}
+
+/* ═══ FLOW CHAIN ══════════════════════════════════════════════════════════ */
+.flow-chain{display:flex;flex-direction:column;gap:0;margin:50px 0}
+.flow-step{display:flex;align-items:flex-start;gap:16px;padding:18px 20px;border-left:2px solid var(--hair);
+  opacity:0;transform:translateX(-20px);transition:all 0.5s ease}
+.visible .flow-step{opacity:1;transform:translateX(0)}
+.flow-step:nth-child(1){transition-delay:0.1s}
+.flow-step:nth-child(2){transition-delay:0.2s}
+.flow-step:nth-child(3){transition-delay:0.3s}
+.flow-step:nth-child(4){transition-delay:0.4s}
+.flow-step .step-icon{width:32px;height:32px;border-radius:50%;background:var(--bg2);border:1px solid var(--dimmer);
+  display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;color:var(--dim);flex-shrink:0;margin-top:2px}
+.flow-step .step-body{flex:1}
+.flow-step .step-label{font-family:var(--helv);font-weight:700;font-size:14px;margin-bottom:4px}
+.flow-step .step-desc{font-family:var(--mono);font-size:12px;color:var(--dim);line-height:1.55}
+.flow-step .step-desc code{font-family:var(--mono);font-size:11px;color:var(--fg);background:var(--bg);padding:1px 5px;border:1px solid var(--hair)}
+.flow-step.highlight{border-left-color:var(--accent)}
+.flow-step.highlight .step-icon{border-color:var(--accent);color:var(--accent)}
+.flow-step.highlight .step-label{color:var(--accent)}
+
+/* ═══ CARDS ═══════════════════════════════════════════════════════════════ */
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;margin:50px 0}
+.card{padding:24px;border:1px solid var(--hair);background:var(--bg2);
+  opacity:0;transform:translateY(20px);transition:all 0.6s ease}
+.visible .card{opacity:1;transform:translateY(0)}
+.visible .card:nth-child(1){transition-delay:0.1s}
+.visible .card:nth-child(2){transition-delay:0.2s}
+.visible .card:nth-child(3){transition-delay:0.3s}
+.visible .card:nth-child(4){transition-delay:0.4s}
+.card h4{font-family:var(--helv);font-weight:700;font-size:15px;letter-spacing:-0.01em;margin-bottom:10px}
+.card p{font-family:var(--mono);font-size:12px;color:var(--dim);line-height:1.55}
+.card p code{font-family:var(--mono);font-size:11px;color:var(--fg);background:var(--bg);padding:1px 5px;border:1px solid var(--hair)}
+.card.accent-card{border-color:var(--accent-dim)}
+.card.accent-card h4{color:var(--accent)}
+
+/* ═══ STACKED LAYERS ══════════════════════════════════════════════════════ */
+.layers{display:flex;flex-direction:column;gap:0;max-width:700px;margin:50px 0}
+.layer{padding:20px 24px;border:1px solid var(--hair);border-bottom:none;
+  opacity:0;transform:translateY(20px);transition:all 0.5s ease}
+.layer:last-child{border-bottom:1px solid var(--hair)}
+.visible .layer{opacity:1;transform:translateY(0)}
+.visible .layer:nth-child(1){transition-delay:0.15s}
+.visible .layer:nth-child(2){transition-delay:0.30s}
+.visible .layer:nth-child(3){transition-delay:0.45s}
+.visible .layer:nth-child(4){transition-delay:0.60s}
+.layer-name{font-family:var(--helv);font-weight:700;font-size:14px;margin-bottom:4px}
+.layer-desc{font-family:var(--mono);font-size:11px;color:var(--dim);line-height:1.55}
+.layer-desc code{font-family:var(--mono);font-size:10px;color:var(--fg);background:var(--bg);padding:1px 5px;border:1px solid var(--hair)}
+.layer.hot{border-color:var(--accent-dim)}
+.layer.hot .layer-name{color:var(--accent)}
+
+/* ═══ MATURITY ════════════════════════════════════════════════════════════ */
+.maturity{margin:50px 0}
+.mat-level{display:flex;align-items:stretch;border-bottom:1px solid var(--hair);
+  opacity:0;transform:translateX(-20px);transition:all 0.5s ease}
+.visible .mat-level{opacity:1;transform:translateX(0)}
+.visible .mat-level:nth-child(1){transition-delay:0.1s}
+.visible .mat-level:nth-child(2){transition-delay:0.25s}
+.visible .mat-level:nth-child(3){transition-delay:0.4s}
+.mat-num{width:50px;padding:16px 0;text-align:center;font-family:var(--helv);font-weight:700;font-size:24px;color:var(--dimmer);flex-shrink:0}
+.mat-content{padding:16px;flex:1}
+.mat-content h4{font-family:var(--helv);font-weight:700;font-size:14px;margin-bottom:4px}
+.mat-content p{font-family:var(--mono);font-size:11px;color:var(--dim);line-height:1.4}
+.mat-level.current .mat-num{color:var(--accent)}
+.mat-level.current{border-left:3px solid var(--accent)}
+
+/* ═══ TOPOLOGY BOX ════════════════════════════════════════════════════════ */
+.topo-box{border:1px solid var(--hair);padding:28px;position:relative;margin:24px 0}
+.topo-box .topo-title{font-family:var(--mono);font-size:10px;letter-spacing:0.16em;text-transform:uppercase;
+  color:var(--dimmer);position:absolute;top:-8px;left:16px;background:var(--bg);padding:0 8px}
+.topo-items{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.topo-item{font-family:var(--mono);font-size:11px;padding:5px 12px;border:1px solid var(--dimmer);color:var(--dim)}
+.topo-item.hot{border-color:var(--accent-dim);color:var(--accent)}
+
+/* ═══ PIPELINE NODES ══════════════════════════════════════════════════════ */
+.node-row{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.node{width:64px;height:64px;border-radius:50%;border:2px solid var(--fg);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:9px;letter-spacing:0.06em;text-transform:uppercase}
+.node.filled{background:var(--fg);color:var(--bg)}
+.node.accent{border-color:var(--accent);color:var(--accent)}
+.node-arrow{font-family:var(--mono);color:var(--dimmer);font-size:16px}
+
+/* ═══ ANIMATIONS ══════════════════════════════════════════════════════════ */
+@keyframes breathe{0%,100%{opacity:0.3}50%{opacity:1}}
+.breathe{animation:breathe 2s ease infinite}
+
+/* ═══ RESPONSIVE ══════════════════════════════════════════════════════════ */
+@media(max-width:768px){
+  .section{padding:80px 24px}
+  .card-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ HERO ═══════════════════════════════════════════════════════════════ -->
+<section class="section" style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;opacity:1;transform:none">
+  <div class="label">Architecture Reference // 2026</div>
+  <h1 style="margin:16px 0">Progressive<br>Delivery</h1>
+  <p class="mono" style="margin-top:16px;max-width:480px;line-height:1.7">Deploy to infrastructure. Release to users. Control the distance between the two.<br>8 domains &nbsp;&middot;&nbsp; 27 rules.</p>
+  <div class="node-row" style="justify-content:center;margin-top:48px">
+    <div class="node">BLD</div>
+    <div class="node-arrow">&rarr;</div>
+    <div class="node">CAN</div>
+    <div class="node-arrow">&rarr;</div>
+    <div class="node filled">VAL</div>
+    <div class="node-arrow">&rarr;</div>
+    <div class="node accent">PRD</div>
+  </div>
+  <p class="mono" style="margin-top:16px;font-size:10px;letter-spacing:0.14em;color:var(--dimmer)">BUILD &nbsp;&middot;&nbsp; CANARY &nbsp;&middot;&nbsp; VALIDATE &nbsp;&middot;&nbsp; PROMOTE</p>
+</section>
+
+<!-- ═══ 01 FOUNDATION ══════════════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-narrow">
+    <div class="label">01 // Foundation</div>
+    <div class="divider"></div>
+    <h2>Progressive delivery is a risk management system</h2>
+    <p class="body">A deploy to 100% of users simultaneously is a binary bet — it works, or it fails for everyone at once. Progressive delivery turns that binary bet into a <strong>controlled sequence with an exit</strong> at every stage. The goal is not slower shipping — it is smaller blast radius per unit of change.</p>
+
+    <div class="layers">
+      <div class="layer hot">
+        <div class="layer-name">Deploy and release are different events</div>
+        <div class="layer-desc">Code is deployed to infrastructure — servers, containers, pods. That is an engineering event. Code is released to users. That is a product event. Progressive delivery is the layer that manages the distance between these two. Collapsing them into a single operation removes all control over blast radius.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Not every change needs a canary — but you need a framework for which ones do</div>
+        <div class="layer-desc">A typo fix doesn't need staged rollout. A new payment flow does. The discipline is a consistent risk classification at the point of merge: what is the scope of breakage if this is wrong? High-risk changes get progressive delivery automatically. Low-risk changes don't accumulate ceremony they don't need.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Progressive delivery requires investment in observability first</div>
+        <div class="layer-desc">A canary with no metrics to evaluate is just a slow deploy. The ability to promote or rollback based on real signal depends entirely on instrumentation that exists before the release begins. You cannot build progressive delivery on top of poor observability — the promotion criteria have nothing to read from.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 02 CANARY RELEASES ══════════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-narrow">
+    <div class="label">02 // Canary Releases</div>
+    <div class="divider"></div>
+    <h2>Start at 1%. Not 10%.</h2>
+    <p class="body">A canary release routes a small slice of production traffic to the new version while the stable version handles the rest. It catches real-world edge cases that staging never will — at a blast radius small enough to absorb the failure. The key discipline is <strong>defining promotion criteria before the canary starts</strong>, not while you're watching it.</p>
+
+    <div class="flow-chain">
+      <div class="flow-step highlight">
+        <div class="step-icon">01</div>
+        <div class="step-body">
+          <div class="step-label">1% first — resist the urge to start at 10%</div>
+          <div class="step-desc">The first canary slice should be small enough that a catastrophic failure affects almost nobody. 1% of production traffic finds real-world conditions staging never replicates. Teams who start at 10% "to be faster" are trading speed for the blast-radius reduction that makes canaries worth having.</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-icon">02</div>
+        <div class="step-body">
+          <div class="step-label">Define promotion criteria before the canary starts</div>
+          <div class="step-desc">The metrics, thresholds, and soak time that trigger promotion are written down before data collection begins. If error rate stays below X and p99 latency stays below Y for Z minutes, promote. Anything else is a rollback. Defining these after seeing data is peeking — it produces the decision you wanted, not the decision that is correct.</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-icon">03</div>
+        <div class="step-body">
+          <div class="step-label">Canary traffic must be representative — not cherry-picked</div>
+          <div class="step-desc">Random slice of production traffic — not internal users only, not a specific region, not low-traffic hours. A canary on non-representative traffic passes and then fails at 100%. The whole point is catching real-world edge cases: high-volume accounts, unusual request shapes, the edge of your input space.</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-icon">04</div>
+        <div class="step-body">
+          <div class="step-label">Automatic rollback must be faster than human reaction</div>
+          <div class="step-desc">A canary that requires a human to notice a degraded metric, deliberate, and act is not a safety system — it is a delayed big-bang deploy with extra steps. Unambiguous degradation triggers rollback automatically. Human judgment is for ambiguous signals. Clear threshold violations should never wait for anyone.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 03 BLUE/GREEN ══════════════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-narrow">
+    <div class="label">03 // Blue / Green</div>
+    <div class="divider"></div>
+    <h2>Instant rollback — not gradual exposure</h2>
+    <p class="body">Blue/green maintains two identical production environments. Traffic flips 100% between them in seconds. This is not a canary substitute — it is a fast-switch mechanism. The trade-off: <strong>no blast-radius reduction on the way in</strong>, but instant, tested escape if something goes wrong after cutover.</p>
+
+    <div class="layers">
+      <div class="layer hot">
+        <div class="layer-name">Blue/green gives you instant rollback — not progressive exposure</div>
+        <div class="layer-desc">The value of blue/green is not in how you get to 100% — it is in how fast you get back to 0%. A rollback is a traffic pointer change, not a redeploy. This makes it the correct mechanism for the final cutover step, not the validation step. Canary validates; blue/green escapes.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Two full environments is the real cost</div>
+        <div class="layer-desc">For stateless services, running two identical environments is manageable infrastructure overhead. For stateful services — databases, persistent queues, shared caches — the complexity rises significantly. The new environment must read from the same data store as the old. Schema changes must be backward compatible with both simultaneously.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Canary validates. Blue/green escapes. Use both.</div>
+        <div class="layer-desc">The patterns are complementary. Run a canary to validate the change progressively against real traffic. Once confidence is established, use a blue/green flip for the final 0% → 100% cutover — and keep the blue environment available as an instant rollback for the soak period. Choosing one over the other is a false trade-off.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 04 TRAFFIC MANAGEMENT ══════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-narrow">
+    <div class="label">04 // Traffic Management</div>
+    <div class="divider"></div>
+    <h2>Traffic shifting happens at a specific layer. Know which one.</h2>
+    <p class="body">The mechanism that routes traffic between versions determines the granularity, latency, and operational complexity of your progressive delivery. Choosing the wrong layer creates invisible constraints — you may discover mid-incident that you cannot shift traffic as fast as you assumed.</p>
+
+    <div class="layers">
+      <div class="layer hot">
+        <div class="layer-name">Each layer has different capabilities and costs</div>
+        <div class="layer-desc">Load balancer: coarse weight-based splitting, sub-second changes, no per-request context. Service mesh (Istio, Linkerd): header-based routing, fine-grained per-path rules, operational overhead. CDN/edge: geographic splitting, global propagation delay. Feature flags: per-user, per-tenant, application-level — the most granular but requires code instrumentation. Each is correct for different requirements.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Header-based routing enables deterministic pre-production testing</div>
+        <div class="layer-desc">A traffic management layer that routes on a request header — <code>X-Canary: true</code> — lets QA environments, internal users, and specific tenants be explicitly routed to the new version regardless of the traffic percentage. This is how you validate before the percentage rollout begins. Without it, your only option is waiting for the random slice to hit the right conditions.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Sticky routing during a canary must be intentional</div>
+        <div class="layer-desc">A user who hits the canary on request 1 and the stable version on request 2 sees inconsistent behavior — and your metrics measure a mix of both experiences. Sticky routing by <code>user_id</code> hash ensures each user stays on one version for the duration of the canary. But sticky routing also means canary exposure compounds over time rather than being random per-request. Know which behavior you want before the canary starts.</div>
+      </div>
+    </div>
+
+    <div class="topo-box">
+      <span class="topo-title">Traffic shifting layers — coarse to fine</span>
+      <div class="topo-items">
+        <div class="topo-item">Load balancer — weight-based</div>
+        <div class="topo-item">DNS — weighted routing</div>
+        <div class="topo-item hot">Service mesh — header / path rules</div>
+        <div class="topo-item hot">Feature flags — per user / tenant</div>
+        <div class="topo-item">CDN edge — geographic</div>
+        <div class="topo-item">Kubernetes — replica weight</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 05 ROLLBACK STRATEGY ══════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-wide">
+    <div class="label">05 // Rollback Strategy</div>
+    <div class="divider"></div>
+    <h2>Rollback is not a failure state. It is the system working as designed.</h2>
+    <p class="body">Teams that treat rollback as an admission of failure will delay it, avoid it, and attempt to fix forward instead. Fix-forward under pressure, without understood root cause, is how SEV2s become SEV1s. Rollback is a <strong>first-class, frequently practiced</strong> operation — not a last resort.</p>
+
+    <div class="card-grid">
+      <div class="card accent-card">
+        <h4>Roll back on unknown-cause degradation. Always.</h4>
+        <p>Roll forward when: the fix is simple, low-risk, and faster than a rollback. Roll back when: the root cause is unclear, customer impact is ongoing, or the fix requires investigation. For any ambiguous degradation during a canary, the default is rollback — not investigation under fire. You can investigate cleanly once users are unblocked.</p>
+      </div>
+      <div class="card">
+        <h4>Test your rollback path as often as your deploy path</h4>
+        <p>A rollback procedure that has never been exercised in production will fail the first time it is needed — under pressure, at the worst moment. Include rollback in regular deployment practice. A well-practiced rollback takes seconds. An untested one takes minutes. During a SEV1, minutes are not recoverable.</p>
+      </div>
+      <div class="card">
+        <h4>Rollback criteria are written before the deploy begins</h4>
+        <p>The same discipline that applies to canary promotion applies to rollback: define the trigger conditions before the deploy. "Error rate exceeds 2% for 5 consecutive minutes" is a rollback trigger. "Something feels off" is not. Pre-defined criteria remove the decision from the moment of pressure — when cognitive load is highest and bias toward optimism is strongest.</p>
+      </div>
+      <div class="card">
+        <h4>Database rollbacks are different — plan separately</h4>
+        <p>Application rollback is cheap. Schema rollback is often impossible — a dropped column or renamed table cannot be un-migrated without data loss. The expand/contract pattern exists specifically because schema changes must be written to survive a rollback of the application layer. Never assume a schema migration is reversible.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 06 SLO-GATED PROMOTION ════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-narrow">
+    <div class="label">06 // SLO-Gated Promotion</div>
+    <div class="divider"></div>
+    <h2>The deployment pipeline reads from your observability stack</h2>
+    <p class="body">Promotion decisions made by humans looking at dashboards are susceptible to optimism bias, time pressure, and incomplete information. At any meaningful deploy frequency, human-in-the-loop promotion does not scale. The deployment pipeline should <strong>read SLO state as a first-class input</strong> to every promotion decision.</p>
+
+    <div class="maturity">
+      <div class="mat-level">
+        <div class="mat-num">1</div>
+        <div class="mat-content">
+          <h4>Manual promotion with metric dashboards</h4>
+          <p>An engineer reviews error rate and latency before promoting. Better than nothing. Susceptible to cognitive bias — engineers look for reasons to promote, not reasons to pause. Doesn't scale past a few deploys per day. Promotions that happen at 11pm are not checked the same as promotions that happen at 11am.</p>
+        </div>
+      </div>
+      <div class="mat-level current">
+        <div class="mat-num">2</div>
+        <div class="mat-content">
+          <h4>Automated checks as promotion prerequisites</h4>
+          <p>Promotion requires all checks to pass: error rate below threshold, p99 latency within SLO, no active alerts on the canary, SRM check clean. Humans can override but cannot skip. This is the correct default for any team shipping more than a handful of times per day. The pipeline does the work; humans review exceptions.</p>
+        </div>
+      </div>
+      <div class="mat-level">
+        <div class="mat-num">3</div>
+        <div class="mat-content">
+          <h4>Error budget as the deployment gate</h4>
+          <p>Promotion is gated on SLO error budget remaining — not just current snapshot metrics. A service burning through its error budget at 3x the normal rate does not get promoted to 100%, even if the current metric window looks fine. The pipeline integrates directly with your SLO tooling. Deploys slow down as reliability degrades — automatically.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 07 DATABASE & MIGRATIONS ══════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-narrow">
+    <div class="label">07 // Database &amp; Migrations</div>
+    <div class="divider"></div>
+    <h2>The database is where progressive delivery breaks</h2>
+    <p class="body">Application code can be progressively shifted between versions. Database schemas cannot. A migration applied while two application versions are running simultaneously must be backward compatible with both. Most progressive delivery failures are not in the application layer — they are in <strong>assumptions about the database</strong> that were never made explicit.</p>
+
+    <div class="layers">
+      <div class="layer hot">
+        <div class="layer-name">Expand/contract is the only safe schema migration pattern</div>
+        <div class="layer-desc">Expand: add the new column, table, or index while the old schema still works. Deploy the new application version. Both old and new application code run against the expanded schema simultaneously. Contract: once the old version is fully retired and no traffic touches the old path, remove the old column in a separate deployment. The contraction step is always a separate release — never bundled with the expand.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Data migrations and schema migrations are separate releases</div>
+        <div class="layer-desc">Migrating data — backfilling a new column, rewriting rows, re-encoding values — is a different operation from changing the schema. Data migrations run in the background with no immediate traffic impact. Schema migrations affect query plans, index builds, replication lag, and table locks immediately. Bundling them into the same deployment turns a controlled migration into an uncontrolled risk event.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Feature-flag the new read path before migrating</div>
+        <div class="layer-desc">Before reading from a new schema in production, gate the read path behind a feature flag. Deploy the new code with the flag off. Validate the schema change against live data without serving it. Enable the flag progressively — 1%, 10%, 100%. This gives you a rollback path on the read without a schema rollback — which is often impossible and always expensive.</div>
+      </div>
+      <div class="layer">
+        <div class="layer-name">Test migrations against a production-scale dataset</div>
+        <div class="layer-desc">A migration that takes 3 seconds on a staging database with 10,000 rows takes 45 minutes on production with 50 million rows — and holds a table lock the entire time. Migration duration and lock behavior must be tested against a representative data volume before the production window. Pg shadow clones, MySQL staging replicas, and cloud snapshot restores exist for exactly this reason.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 08 DORA & CULTURE ══════════════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-wide">
+    <div class="label">08 // DORA &amp; Culture</div>
+    <div class="divider"></div>
+    <h2>High deploy frequency and low failure rate move together</h2>
+    <p class="body">The intuition that deploying more often means more breakage is wrong in high-performing teams. Small, frequent, progressive deployments have lower blast radius, faster detection, faster rollback, and a cleaner causal signal than large, infrequent ones. The DORA research makes this unambiguous: <strong>the risk per deploy decreases as deploy frequency increases</strong>.</p>
+
+    <div class="card-grid">
+      <div class="card accent-card">
+        <h4>DORA metrics are the scoreboard</h4>
+        <p>Four metrics measure the outcome of your delivery system: Deployment Frequency (how often), Lead Time for Changes (how fast from commit to production), Change Failure Rate (what fraction of deploys cause incidents), Time to Restore Service (how quickly you recover). High performers deploy multiple times per day with under 5% change failure rate and restore in under an hour. Progressive delivery is the primary enabler.</p>
+      </div>
+      <div class="card">
+        <h4>Progressive delivery is a product capability, not just an ops one</h4>
+        <p>The ability to ship to 1% of users, measure the result, and decide whether to proceed is a product capability as much as a deployment one. Teams with this infrastructure can validate product hypotheses in hours, run experiments on production traffic, and respond to real-world signal before a full rollout commits the team to a direction. It is the foundation of a data-driven product process.</p>
+      </div>
+      <div class="card">
+        <h4>Invest in the deployment pipeline like production infrastructure</h4>
+        <p>Flaky tests, slow builds, manual promotion steps, and undocumented rollback procedures are technical debt that compounds with every deploy. The deployment pipeline is on the critical path of every feature that ships — treat it with the same engineering rigor as production services: SLOs, monitoring, runbooks, on-call. A 20-minute build is an invisible tax on every engineer, every day.</p>
+      </div>
+      <div class="card">
+        <h4>Feature freeze is a symptom, not a strategy</h4>
+        <p>Teams that institute feature freezes before releases are compensating for the inability to deploy safely. A team with progressive delivery, automated rollback, and SLO-gated promotion does not need feature freezes — every deploy is already contained. If your team reaches for a freeze, the right question is: what would need to be true about our delivery system to make this unnecessary?</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ OUTRO ═══════════════════════════════════════════════════════════════ -->
+<section class="section" style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:60vh">
+  <h2>The mental model</h2>
+  <p class="mono" style="margin-top:30px;max-width:560px;text-align:center;line-height:2.0">
+    Deploy to infrastructure. Release to users. They are different events.<br>
+    A canary is not a slow deploy — it is a controlled experiment with an exit.<br>
+    Define rollback criteria before you start. Not while you're deciding.<br>
+    The database is where progressive delivery breaks. Use expand/contract.<br>
+    High deploy frequency and low failure rate are not in tension. They move together.
+  </p>
+  <a href="https://linkedin.com/in/brasileiro" target="_blank" rel="noopener"
+     style="display:inline-block;margin-top:60px;font-family:var(--mono);font-size:12px;letter-spacing:0.12em;color:var(--dim);text-decoration:none;border-bottom:1px solid var(--dimmer);padding-bottom:2px;transition:color 0.2s,border-color 0.2s"
+     onmouseover="this.style.color='var(--fg)';this.style.borderColor='var(--fg)'"
+     onmouseout="this.style.color='var(--dim)';this.style.borderColor='var(--dimmer)'">Daniel Brasileiro</a>
+</section>
+
+<!-- ═══ SCROLL OBSERVER ═════════════════════════════════════════════════════ -->
+<script>
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) entry.target.classList.add('visible');
+  });
+}, { threshold: 0.15, rootMargin: '0px 0px -10% 0px' });
+document.querySelectorAll('.section').forEach(s => observer.observe(s));
+</script>
+</body>
+</html>
